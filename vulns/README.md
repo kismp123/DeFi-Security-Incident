@@ -8,7 +8,7 @@ Browse DeFi security incidents by vulnerability category.
 | [Flash Loan](./flash-loan.md) | 116 |
 | [Oracle & Price Manipulation](./oracle-price-manipulation.md) | 96 |
 | [Access Control](./access-control.md) | 96 |
-| [Business Logic](./business-logic.md) | 136 |
+| [Business Logic](./business-logic.md) | 137 |
 | [Signature Replay](./signature-replay.md) | 13 |
 | [Private Key Compromise](./private-key-compromise.md) | 14 |
 | [Integer & Precision](./integer-precision.md) | 27 |

@@ -419,6 +419,10 @@ function mint(address to, uint256 amount)
 
 The hash `0x7abc52a438734151ebd2cc122f7ae86ed04a390a6dc884f04abd679ed380aaad` was supplied in the task brief as a placeholder. It appears to be derived from a Flooring Protocol transaction hash (`0x5abc52a4…`) with the first byte altered. It does not correspond to any StablR-related transaction and must not be cited as evidence.
 
+### 8.5 Cross-Check Against BlockSec Security Incidents Library — Hash Rejected
+
+BlockSec's Security Incidents Library lists a different hash for this incident — `0x15f5458679e8c8a8b73bba60b36fab6ae4b09b27f17f3c5d2d19dc9be3582019`, attributed to attacker address `0x044Dd988e68902c5D6D24Fe2054CbB2445Bd1E12`. This was independently verified on Etherscan: it is a real transaction (block 25163197, 2026-05-24 05:56:47 UTC), but it is a `swap()` call through MetaMask's Swap Router converting ~2.15 WETH into ~4,497 PYUSD via Balancer/Sky PSM/Uniswap V4. It does **not** touch the USDR contract (`0x7B43E387…`), the EURR contract (`0x50753CfA…`), or the multisig (`0xF45392bd…`), and `0x044Dd988…` carries no StablR-related Etherscan label. **This hash is assessed as an unrelated transaction, likely a false-positive tagging by BlockSec's automated system, and is not used as evidence in this report.** The two hashes verified in §8.1 (ownership-change tx and mint tx) remain the correct evidentiary basis.
+
 ---
 
 ## 9. References

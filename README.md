@@ -1,6 +1,6 @@
 # DeFi Security Incident Database
 
-A comprehensive reference of **820** real-world DeFi security incidents (2020–2026), with root cause analysis, attack flow diagrams, on-chain source code, and PoC exploit code.
+A comprehensive reference of **821** real-world DeFi security incidents (2020–2026), with root cause analysis, attack flow diagrams, on-chain source code, and PoC exploit code.
 
 ---
 
@@ -14,7 +14,7 @@ A comprehensive reference of **820** real-world DeFi security incidents (2020–
 | [2023](./2023/README.md) | 230 | Flash loans, read-only reentrancy on L2, high-volume year |
 | [2024](./2024/README.md) | 234 | Business logic & arbitrary call dominance on BSC/ETH |
 | [2025](./2025/README.md) | 119 | Complex multi-step exploits, precision loss, AMM bugs, Sui/Solana/Starknet vulns |
-| [2026](./2026/README.md) | 58 | BSC business logic, EIP-7702, AMM k-value attacks, RFQ/callback authorization bugs, same-tx oracle manipulation, off-chain-signing bridge drains, governance mint takeover, BT404 ghost-ownership, zk-rollup settlement mismatch |
+| [2026](./2026/README.md) | 59 | BSC business logic, EIP-7702, AMM k-value attacks, RFQ/callback authorization bugs, same-tx oracle manipulation, off-chain-signing bridge drains, governance mint takeover, BT404 ghost-ownership, zk-rollup settlement mismatch, privacy-pool proofless-deposit bypass |
 
 ---
 
@@ -23,7 +23,7 @@ A comprehensive reference of **820** real-world DeFi security incidents (2020–
 | Category | Incidents | Description |
 |----------|-----------|-------------|
 | [Flash Loan](./vulns/flash-loan.md) | 116 | Price manipulation and logic exploits within a single transaction |
-| [Business Logic](./vulns/business-logic.md) | 136 | Protocol-specific flaws in accounting, rewards, or invariants |
+| [Business Logic](./vulns/business-logic.md) | 137 | Protocol-specific flaws in accounting, rewards, or invariants |
 | [Oracle & Price Manipulation](./vulns/oracle-price-manipulation.md) | 96 | Spot price distortion, reserve skewing, TWAP gaming |
 | [Access Control](./vulns/access-control.md) | 96 | Missing or bypassed permission checks on privileged functions |
 | [Reentrancy](./vulns/reentrancy.md) | 61 | Cross-function and read-only reentrancy attacks |

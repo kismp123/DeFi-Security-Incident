@@ -14,7 +14,7 @@
 | **Entry Selector / Function** | `submitBatch(...)` / `updateValset(...)` — both gated by `checkValidatorSignatures()` |
 | **Root Cause** | Off-chain validator/orchestrator signing keys compromised; attacker produced genuinely-signed valset updates and withdrawal batches that the on-chain contract correctly accepts |
 | **GitHub / Source** | https://github.com/Gravity-Bridge/Gravity-Bridge — `solidity/contracts/Gravity.sol` |
-| **Source Verification** | Gravity.sol is open-source and verified on Etherscan. All 5 transaction hashes in this report are Etherscan-verified and real. Root-cause analysis is based on the contract source plus public incident reports (The Block, CryptoTimes, Bitcoin.com). |
+| **Source Verification** | Gravity.sol is open-source and verified on Etherscan. All 5 transaction hashes in this report are Etherscan-verified and real, and independently cross-checked against BlockSec's Security Incidents Library (same 5 hashes listed). Root-cause analysis is based on the contract source plus public incident reports (The Block, CryptoTimes, Bitcoin.com). See §8.2 for a note on relayer vs. beneficiary address roles. |
 
 ---
 
@@ -513,8 +513,12 @@ function updateValset(ValsetArgs calldata _newValset, ValsetArgs calldata _curre
 | Role | Address |
 |------|---------|
 | Vulnerable contract (Gravity.sol vault) | [0xa4108aA1Ec4967F8b52220a4f7e94A8201F2D906](https://etherscan.io/address/0xa4108aA1Ec4967F8b52220a4f7e94A8201F2D906) |
-| Exploiter 1 | [0x7B582033061b96cC3F9421e73a749ED7C62da1F9](https://etherscan.io/address/0x7B582033061b96cC3F9421e73a749ED7C62da1F9) |
-| Exploiter 2 | [0x4d3ca32e687e871a58b78AcAc73bE59AC37C7A47](https://etherscan.io/address/0x4d3ca32e687e871a58b78AcAc73bE59AC37C7A47) |
+| Exploiter 1 (beneficiary of the WETH drain; sender of the 500 ETH consolidation) | [0x7B582033061b96cC3F9421e73a749ED7C62da1F9](https://etherscan.io/address/0x7B582033061b96cC3F9421e73a749ED7C62da1F9) — Etherscan-labeled "Gravity Bridge Exploiter 1" |
+| Exploiter 2 (recipient of consolidation; sender of the laundering hop) | [0x4d3ca32e687e871a58b78AcAc73bE59AC37C7A47](https://etherscan.io/address/0x4d3ca32e687e871a58b78AcAc73bE59AC37C7A47) |
+| `submitBatch()` caller (relayer role, not the beneficiary) | [0x97A95886941ea818A2d102B865886Ec7eEe6cdF2](https://etherscan.io/address/0x97A95886941ea818A2d102B865886Ec7eEe6cdF2) — Etherscan-labeled "Gravity Bridge: Fee Recipient 3"; received the 0.02 WETH relay fee while Exploiter 1 received the 274.35 WETH |
+| `updateValset()` caller (relayer role, not a labeled "exploiter") | [0xF3Ec82F0F8B9907ba0faF20B8f2C3252412eb1E8](https://etherscan.io/address/0xF3Ec82F0F8B9907ba0faF20B8f2C3252412eb1E8) — Etherscan-labeled "Gravity Bridge: Fee Recipient" |
+
+> **Note on address roles**: BlockSec's Security Incidents Library lists a distinct "attacker address" for each of the 5 verified hashes, which on closer inspection is simply that transaction's `from`/caller — not necessarily the ultimate beneficiary. For tx1 (gas funding), the `from` is `0x4976A4A02f38326660D17bf34b431dC6e2eb2327`, Etherscan-labeled **"Binance 20"** — i.e. a Binance hot wallet, not an attacker-controlled address; it is simply the source that funded Exploiter 1's gas. For tx2/tx3 (`updateValset`/`submitBatch`), the caller is one of two addresses Etherscan labels "Gravity Bridge: Fee Recipient" / "Fee Recipient 3" — these appear to be Gravity Bridge's own designated relayer/fee-recipient roles, repurposed (under the same key compromise) to submit the malicious valset rotation and batch withdrawal. This does not change the root cause (§1–2) but clarifies that "attacker address" in third-party incident trackers can mean "transaction signer," which is not always the same as "beneficiary."
 
 ### 8.3 Key On-Chain Sequence (chronological)
 

@@ -408,6 +408,17 @@ Target (✅):
 
 The hash `0x18b293793c8f551b1e60345e59fb54de9d2e439a8b461d8fae5dea7d273f6c5c` was supplied in the task brief as a placeholder. Its body structure matches a Gravity Bridge transaction hash present in this incident dataset and does not correspond to any Polymarket-related Polygon transaction. It must not be cited as evidence.
 
+### 8.5 Cross-Check Against BlockSec Security Incidents Library — Both Hashes Rejected
+
+BlockSec's Security Incidents Library lists two hashes for this incident, both independently verified on Polygonscan and both assessed as **unrelated to the actual drain**:
+
+| Hash | Listed Attacker | Verified Reality |
+|------|-----------------|-------------------|
+| `0x9faf63d96cab3ca02680452a4c66bdf7ae8a2901307ec27a180da47d96ef2dc7` | `0xf61e39C7EB1E2Ff5af3A24bCA88D40fD11594805` | A plain ~$5,000 USDC.e transfer, real timestamp 2026-05-22 10:17:12 UTC (14h after BlockSec's listed time). The address is an unrelated, EIP-7702-delegated wallet with $68K in routine holdings and 852 historical transactions showing no interaction with the UMA CTF Adapter Admin address. |
+| `0x273f1e010184a94fb052c16cb9cfbdc30ccf88e87c11bb26302ca38f14359d02` | `0x91430CaD2d3975766499717fA0D66A78D814E5c5` | A legitimate `initialize()` call from the UMA CTF Adapter Admin to UMA CTF Adapter V4, creating a new prediction market — routine Polymarket protocol operation, moving only $2 in USDC.e. Not an exploit transaction. |
+
+Both entries are assessed as **false-positive tagging** by BlockSec's automated system — likely because the UMA CTF Adapter Admin address is a genuinely high-activity address for reasons unrelated to this incident. No individual drain-cycle transaction hash has been independently confirmed for this incident from any source (BlockSec included); this report's evidentiary basis remains the verified attacker and admin addresses plus the corroborated drain pattern described in public reporting (§8.2–8.3).
+
 ---
 
 ## 9. References

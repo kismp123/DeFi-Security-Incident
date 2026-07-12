@@ -1,8 +1,8 @@
 # 2026 DeFi Security Incidents
 
-Early 2026 saw continued BSC-focused business logic attacks and novel patterns including EIP-7702 exploitation and AMM k-value manipulation. Late May–June 2026 added a cluster of off-chain signing / key-compromise bridge drains (Gravity, Alephium), a governance mint takeover (TOP), an ERC-404/BT404 ghost-ownership underflow (Flooring), a SquidRouterModule confused-deputy drain, and a zk-rollup proof/settlement validation mismatch (Aztec Connect).
+Early 2026 saw continued BSC-focused business logic attacks and novel patterns including EIP-7702 exploitation and AMM k-value manipulation. Late May–June 2026 added a cluster of off-chain signing / key-compromise bridge drains (Gravity, Alephium), a governance mint takeover (TOP), an ERC-404/BT404 ghost-ownership underflow (Flooring), a SquidRouterModule confused-deputy drain, a zk-rollup proof/settlement validation mismatch (Aztec Connect), and a privacy-pool proofless-deposit/unbound-value bypass (Hinkal).
 
-**Total incidents: 58**
+**Total incidents: 59**
 
 ---
 
@@ -25,6 +25,7 @@ Early 2026 saw continued BSC-focused business logic attacks and novel patterns i
 | SameTxSpotQuoteRedemption ARB | 1 |
 | PrivateKey / Off-chain Signing | 4 |
 | ProofSettlementMismatch ETH | 1 |
+| ProoflessDepositBypass ETH | 1 |
 | BT404 GhostOwnership Underflow | 1 |
 | GovernanceMintTakeover ETH | 1 |
 | LegacyLPMintValidation SOL | 1 |
@@ -95,6 +96,7 @@ Early 2026 saw continued BSC-focused business logic attacks and novel patterns i
 | 2026-06-09 | RaydiumV3 | LegacyLPMintValidation SOL | [2026-06-09_RaydiumV3_LegacyLPMintValidation_SOL.md](./2026-06-09_RaydiumV3_LegacyLPMintValidation_SOL.md) |
 | 2026-06-09 | TOPToken | GovernanceMintTakeover ETH | [2026-06-09_TOPToken_GovernanceMintTakeover_ETH.md](./2026-06-09_TOPToken_GovernanceMintTakeover_ETH.md) |
 | 2026-06-14 | AztecConnect | ProofSettlementCountMismatch ETH | [2026-06-14_AztecConnect_ProofSettlementCountMismatch_ETH.md](./2026-06-14_AztecConnect_ProofSettlementCountMismatch_ETH.md) |
+| 2026-07-03 | Hinkal | ProoflessDepositBypass ETH | [2026-07-03_Hinkal_ProoflessDepositBypass_ETH.md](./2026-07-03_Hinkal_ProoflessDepositBypass_ETH.md) |
 
 ---
 

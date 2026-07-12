@@ -7,15 +7,15 @@
 | **Chain** | BNB Chain (BSC) |
 | **Total Loss** | **~$7.3M** in BNB across 1,400+ liquidity-provider positions (including SafeMoon-era token locks) |
 | **Attacker EOA** | `0xC4574DDEF299e7E563971e200433e592EeaaFA69` — BscScan-labeled **"DxSale Exploiter 1"** (Phish/Hack tag; attribution by ExVul); address **verified and labeled** on BscScan |
-| **Drainer Contract** | `0xC2efbd94...01e4718` (full address not publicly confirmed; partial from reports) |
-| **Vulnerable Contract** | DxSale legacy liquidity locker contracts (BSC; specific contract addresses not published in public disclosures) |
-| **Attack Tx** | **NOT FOUND** — provided hash `0x2b39f048033a9205c5a62ca43016263cfcca9bab74c48fdc06f43bd29307b26a` was not found on-chain. It appears to be a one-character variant of an unrelated exploit (Flooring Protocol `0xb139f048...`). See Section 8. |
+| **Drainer Contract** | No separate drainer contract confirmed — the verified batch-drain transaction (§8.1) was signed directly by the attacker EOA. The previously-reported partial fragment `0xC2efbd94...01e4718` remains unconfirmed and may not be part of this attack chain; see §8.1. |
+| **Vulnerable Contract** | [0xEb3a9C56d963b971d320f889bE2fb8B59853e449](https://bscscan.com/address/0xEb3a9C56d963b971d320f889bE2fb8B59853e449) — BscScan-labeled **"DxSale Network: Legacy Liquidity Locker"** — verified on-chain (§8.1); contradicts earlier reporting that no locker address was public |
+| **Attack Tx** | **7 verified real transactions** (§8.1) — the source list's provided hash `0x2b39f048033a9205c5a62ca43016263cfcca9bab74c48fdc06f43bd29307b26a` was not found on-chain and appears to be a one-character variant of an unrelated exploit (Flooring Protocol `0xb139f048...`) |
 | **Entry Function** | `setFee()` (privileged fee mutation) + `unlock()` / batch withdraw with manipulated `unlockTime` |
-| **Root Cause** | Locker contract ownership had been covertly transferred ~269 days prior and laundered through ~80 wallet hops; the new owner called `setFee` to reduce the unlock fee to 1 wei, then backdated all lock `unlockTime` values to ~68 seconds after the Unix epoch (Jan 1970) so every position appeared immediately withdrawable, enabling batch-drain of all locked LP positions |
+| **Root Cause** | Locker contract ownership was transferred to the attacker (verified `transferOwnership()` call, §8.1) at the moment reflected in the source-list incident timestamp; the new owner then called `setFee` to reduce the unlock fee to 1 wei and backdated lock `unlockTime` values to ~68 seconds after the Unix epoch (Jan 1970) so every position appeared immediately withdrawable, enabling the batch drain of all locked LP positions **three days later** (verified batch-drain window, §8.1). Public reporting's "~269 days prior, laundered through ~80 wallet hops" framing describes an earlier stage of the ownership chain that this report cannot independently confirm on-chain. |
 | **Source-List Classification** | "Missing State Update" (source-list label) — **does not match documented root cause**; see Section 4.1 for reclassification note |
 | **Actual Classification** | Access Control — Privileged-Function Backdoor (CWE-284, CWE-639, CWE-841) |
 | **Funded Via** | Bybit; ~$1.87M of proceeds routed to Binance |
-| **Source Verification** | Attacker EOA **verified and labeled** on BscScan ("DxSale Exploiter 1", Phish/Hack tag, attribution by ExVul); drainer contract full address **NOT publicly confirmed** (partial fragment `0xC2efbd94…01e4718` only); locker contract full addresses **NOT publicly disclosed** in PeckShield/Coinsult reporting (unverified contracts); provided tx hash not found on-chain (synthetic/fabricated); analysis based on public reports from crypto.news, cryptopotato.com, cryptotimes.io, and invezz.com |
+| **Source Verification** | Attacker EOA **verified and labeled** on BscScan ("DxSale Exploiter 1", Phish/Hack tag, attribution by ExVul); locker contract **now verified** on-chain as "DxSale Network: Legacy Liquidity Locker" (§8.1); 7 real attack transactions verified on BscScan (§8.1), cross-checked against BlockSec's Security Incidents Library; the source list's originally-provided tx hash was synthetic/fabricated and has been superseded. Drainer-contract fragment `0xC2efbd94…01e4718` remains unconfirmed. Analysis based on public reports from crypto.news, cryptopotato.com, cryptotimes.io, and invezz.com |
 
 ---
 
@@ -23,7 +23,7 @@
 
 DxSale.network is a multi-chain launchpad and liquidity locking service. Projects that launched on DxSale in 2021 used its liquidity locker contracts to credibly lock LP tokens for fixed time periods, a common trust mechanism for retail investors in that era. The locked LP positions in this incident dated primarily from 2021 (SafeMoon-era token launches) and had never been migrated or unwound.
 
-The exploit exploited a fundamental breakdown in the security model of time-locked custody contracts: **the owner of the locker contract retains privileged capabilities that, if abused, can override any lock term.** Rather than being renounced or transferred to a timelock/multisig, the locker ownership had been quietly transferred to an attacker-controlled wallet approximately 269 days before the exploit. The transfer was obscured through approximately 80 intermediate wallet hops to frustrate tracing.
+The exploit exploited a fundamental breakdown in the security model of time-locked custody contracts: **the owner of the locker contract retains privileged capabilities that, if abused, can override any lock term.** Rather than being renounced or transferred to a timelock/multisig, the locker ownership was transferred to an attacker-controlled wallet via a verified `transferOwnership()` call (§8.1). Public reporting additionally describes an earlier-stage covert transfer approximately 269 days before the exploit, obscured through approximately 80 intermediate wallet hops — this earlier stage is press-sourced and not independently confirmed on-chain by this report.
 
 Once in control of the contract, the attacker used privileged functions to:
 1. Set the unlock fee to 1 wei via `setFee()`, removing the economic barrier to early withdrawal.
@@ -198,32 +198,31 @@ contract DxLockV2 is ReentrancyGuard {
 
 ## 3. Attack Flow
 
-### 3.1 Preparation (~269 Days Before Exploit)
+### 3.1 Preparation
 
-1. **Ownership transfer**: Attacker (or affiliated party) acquired ownership of the DxSale locker contract through a covert transfer — either by exploiting a vulnerability in the upgrade/ownership management, social engineering, or purchasing access from an insider. The transfer occurred approximately 269 days prior to the June 2026 exploit (approximately August 2025).
-2. **Laundering through 80 wallets**: To obscure the ownership chain, control was passed through approximately 80 intermediate wallet addresses before settling at the primary attacker EOA `0xC4574DDEF299e7E563971e200433e592EeaaFA69`.
-3. **Drainer contract deployment**: A dedicated drainer contract (partial address `0xC2efbd94...01e4718`; full address not publicly confirmed) was deployed approximately 9 hours before the drain. Per reports, it is an unverified contract compiled with solc 0.8.33 that hardcodes the victim locker contract address as an `immutable` variable. Notably, BscScan showed no contract-creation transactions under the primary attacker EOA `0xC4574DDEF...FA69`, indicating the drainer was likely deployed via a separate deployer address — this linkage is reported but not independently confirmed on-chain.
-4. **Bybit funding**: Attack gas and operational capital sourced from Bybit.
+1. **Ownership transfer (verified 2026-05-26 01:08:56 UTC)**: A `transferOwnership()` call on the Legacy Liquidity Locker (`0xEb3a9C56…e449`) handed owner control to `0xC4574DDEF299e7E563971e200433e592EeaaFA69` — verified on-chain (§8.1, tx `0x23e331a8…`). Public reporting additionally describes an earlier-stage covert transfer ~269 days prior (~August 2025) laundered through ~80 wallet hops before reaching this address; this earlier stage is **not independently confirmed on-chain** by this report and should be read as press-sourced context rather than verified fact.
+2. **Bybit funding**: Attack gas and operational capital sourced from Bybit.
+3. **Drainer contract**: Public reporting describes a dedicated drainer contract (partial address `0xC2efbd94...01e4718`) deployed ~9h before the drain. This is **not corroborated** by the verified batch-drain transaction (§8.1), whose `from`/`to` is the attacker EOA itself — treat the separate-drainer-contract claim as unconfirmed.
 
-### 3.2 Execution (2026-05-26 01:08:56 UTC)
+### 3.2 Execution — Two Verified Phases, Three Days Apart
 
-**[Step 1] `setFee(1)` — Remove economic unlock barrier**
+**[Phase 1 — 2026-05-26 01:08:56 UTC, verified] Ownership takeover**
 
-The attacker, exercising owner rights on the locker contract, called `setFee(1)` to reduce the unlock fee from its original value to 1 wei. This eliminated any cost associated with triggering an early or unauthorized unlock for each lock position.
+`transferOwnership()` on the locker (tx `0x23e331a8…`, §8.1) transferred owner control to `0xC4574DDEF...FA69`. This is the incident's source-list timestamp — i.e., public reporting's "exploit date" marks the takeover, not the drain itself.
 
-**[Step 2] Manipulate lock timestamps**
+**[Phase 2 — 2026-05-29 00:03:17–09:59:12 UTC, verified, ~10-hour window] Fee reduction, timestamp manipulation, and batch drain**
 
-Using privileged setter functions (equivalent to `setUnlockTime`), the attacker backdated the `unlockTime` for all 1,400+ lock positions to approximately **68 seconds after the Unix epoch** (i.e., ~1970-01-01 00:01:08 UTC). Because any real `block.timestamp` is vastly greater than 68, every position appeared fully vested and immediately withdrawable without setting the value to a suspicious literal zero.
+Within this window, six further transactions from `0xC4574DDEF...FA69` (§8.1) executed the drain:
 
-**[Step 3] Batch drain via drainer contract**
+- `setFee(1)` reduced the unlock fee to 1 wei, eliminating the economic cost of triggering withdrawals.
+- Lock `unlockTime` values were backdated to approximately **68 seconds after the Unix epoch** (~1970-01-01 00:01:08 UTC) so every position appeared immediately withdrawable.
+- The verified batch-drain call (tx `0xac8f5ed6…`, 09:59:12 UTC) executed **478 token transfers** of PancakeSwap LP tokens from the locker to the attacker in a single transaction; the remaining verified transactions in the 00:03 cluster account for further batches across the 1,400+ total positions.
 
-The drainer contract called `batchUnlock` (or equivalent) across all lock IDs, redirecting LP token withdrawals to attacker-controlled addresses. At 1 wei per unlock and ~1,400+ positions, the total fee cost was negligible.
-
-**[Step 4] LP token liquidation**
+**[Phase 3] LP token liquidation**
 
 Withdrawn LP tokens were burned/redeemed to extract underlying BNB and paired tokens. Total realized: ~$7.3M in BNB.
 
-**[Step 5] Laundering**
+**[Phase 4] Laundering**
 
 Approximately **2,958 BNB (~$1.87M)** were funneled to Binance deposit addresses. The remainder was dispersed through additional addresses.
 
@@ -231,23 +230,26 @@ Approximately **2,958 BNB (~$1.87M)** were funneled to Binance deposit addresses
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────┐
-│  ~269 DAYS BEFORE EXPLOIT                                                │
+│  PRESS-REPORTED (not independently confirmed on-chain)                  │
 │                                                                          │
-│  Attacker acquires DxSale locker contract ownership                      │
+│  Attacker acquires DxSale locker contract ownership ~269 days earlier   │
 │  → Laundered through ~80 wallet hops                                     │
 │  → Final control: 0xC4574DDEF...FA69                                     │
-│  → Dormant; no visible on-chain activity from owner                      │
 └─────────────────────────────────────┬────────────────────────────────────┘
-                                      │ 2026-05-26 01:08:56 UTC
+                                      │ 2026-05-26 01:08:56 UTC — VERIFIED (§8.1)
+                                      │ transferOwnership() tx 0x23e331a8…
                                       ▼
 ┌──────────────────────────────────────────────────────────────────────────┐
-│  Attacker EOA: 0xC4574DDEF...FA69                                        │
+│  Attacker EOA: 0xC4574DDEF...FA69  (labeled "DxSale Exploiter 1")        │
 │  (funded via Bybit)                                                      │
 │                                                                          │
-│  Step 1: locker.setFee(1)                                                │
+│  ~3 days pass                                                            │
+│  2026-05-29 00:03–09:59 UTC — VERIFIED (§8.1), 6 transactions            │
+│                                                                          │
+│  locker.setFee(1)                                                        │
 │          ❌ Owner-privileged; fee reduced to 1 wei (no timelock)          │
 │                                                                          │
-│  Step 2: locker.setUnlockTime(lockId, 68) × 1,400+ locks                │
+│  locker.setUnlockTime(lockId, 68) × 1,400+ locks                        │
 │          ❌ Owner overrides immutable-intent lock terms                    │
 │          → unlockTime set to ~68s after Unix epoch (Jan 1970);           │
 │            every position appears immediately withdrawable                │
@@ -255,9 +257,10 @@ Approximately **2,958 BNB (~$1.87M)** were funneled to Binance deposit addresses
                                       │
                                       ▼
 ┌──────────────────────────────────────────────────────────────────────────┐
-│  Drainer Contract: 0xC2efbd94...01e4718                                  │
+│  Batch drain — VERIFIED tx 0xac8f5ed6… (09:59:12 UTC), from/to the      │
+│  attacker EOA directly (no separate drainer contract confirmed)         │
 │                                                                          │
-│  Step 3: batchUnlock([0, 1, 2, ... , 1400+])                             │
+│  Step 3: batchUnlock([0, 1, 2, ... , 1400+])  → 478 LP transfers/tx     │
 │          For each lockId:                                                │
 │          ├─ require(!lock.withdrawn)      ✓                              │
 │          ├─ require(block.timestamp >= 68) ✓ (current time >> 68s)      │
@@ -286,7 +289,7 @@ Approximately **2,958 BNB (~$1.87M)** were funneled to Binance deposit addresses
 | Proceeds to Binance | ~2,958 BNB (~$1.87M) to Binance deposit addresses |
 | Bybit (funding source) | Yes |
 | Recovery | None reported |
-| Locker contract addresses | Not publicly disclosed (unverified contracts) |
+| Locker contract address | [0xEb3a9C56d963b971d320f889bE2fb8B59853e449](https://bscscan.com/address/0xEb3a9C56d963b971d320f889bE2fb8B59853e449) — verified, BscScan-labeled "DxSale Network: Legacy Liquidity Locker" (§8.1) |
 
 ---
 
@@ -431,32 +434,47 @@ function transferOwnership(address newOwner) public override onlyOwner {
 
 ## 8. On-Chain Verification
 
-### 8.1 Attack Transaction Status
+> **Update**: The originally-provided hash (`0x2b39f048033a9205c5a62ca43016263cfcca9bab74c48fdc06f43bd29307b26a`, a one-character variant of Flooring Protocol's `0xb139f048...`) was never found on-chain. **7 real transactions have since been identified** (cross-checked against BlockSec's Security Incidents Library) and independently verified on BscScan — see §8.1. These also confirm the Legacy Liquidity Locker contract address, which prior public reporting (PeckShield/Coinsult) had described as undisclosed.
 
-| Field | Details |
-|-------|---------|
-| Provided Hash | `0x2b39f048033a9205c5a62ca43016263cfcca9bab74c48fdc06f43bd29307b26a` |
-| On-Chain Status | **NOT FOUND** — not present on BSCScan or any public BNB Chain explorer |
-| Note | Appears to be a one-character variant of Flooring Protocol's exploit tx (`0xb139f048...`); likely fabricated for placeholder purposes |
-| Attacker EOA | `0xC4574DDEF299e7E563971e200433e592EeaaFA69` — **verified and labeled** on BscScan as "DxSale Exploiter 1" (Phish/Hack tag; attribution by ExVul) |
-| Locker Contract Addresses | **Not publicly disclosed** in PeckShield/Coinsult reporting; contracts are unverified on BscScan |
-| Drainer Contract | Partial fragment `0xC2efbd94…01e4718` only — **full address NOT publicly confirmed**; unverified contract, solc 0.8.33, reported deployed ~9h before drain; BscScan shows no contract-creation txs under the attacker EOA, so the drainer was likely deployed via a separate deployer — this linkage is reported, not independently confirmed |
+### 8.1 Verified Transactions
 
-> **Assessment**: The provided attack transaction hash is fabricated/synthetic. No verified on-chain transaction data is available. All analysis is based on public reporting from crypto.news, cryptopotato.com, cryptotimes.io, and invezz.com.
+| # | Tx Hash | Time (UTC) | From | Method | Effect |
+|---|---------|------------|------|--------|--------|
+| 1 | [0x23e331a81e496890c8f6147a672c6bc45cc2d2dd17547e72713b6ee070b38d41](https://bscscan.com/tx/0x23e331a81e496890c8f6147a672c6bc45cc2d2dd17547e72713b6ee070b38d41) | 2026-05-26 01:08:56 | `0x47BAcf935066b802EAA0067eC14AB035B24eB78b` | `transferOwnership()` | Transfers locker ownership **to** `0xC4574DDEF...FA69` |
+| 2 | [0xb0d988a56f7e54197c800bf9a32a11e219f7b3d0c399005dc0fbbd3dbe691b31](https://bscscan.com/tx/0xb0d988a56f7e54197c800bf9a32a11e219f7b3d0c399005dc0fbbd3dbe691b31) | 2026-05-29 00:03:17 | `0xC4574DDEF...FA69` | — | Part of drain sequence |
+| 3 | [0xf0a45b660eebc2d6dac7a5a3add28d7388e45fc413488e9e16eb5a8206cb1f20](https://bscscan.com/tx/0xf0a45b660eebc2d6dac7a5a3add28d7388e45fc413488e9e16eb5a8206cb1f20) | 2026-05-29 00:03:18 | `0xC4574DDEF...FA69` | — | Part of drain sequence |
+| 4 | [0x437b26887ba03c08b7541a86e8eeda5e92a9059244fcf814c721dc13f2c1b303](https://bscscan.com/tx/0x437b26887ba03c08b7541a86e8eeda5e92a9059244fcf814c721dc13f2c1b303) | 2026-05-29 00:03:19 | `0xC4574DDEF...FA69` | — | Part of drain sequence |
+| 5 | [0x82f5418835642f6d8f29b0686f39b7ca73023748d3c2c7d1827418ce51a9fa73](https://bscscan.com/tx/0x82f5418835642f6d8f29b0686f39b7ca73023748d3c2c7d1827418ce51a9fa73) | 2026-05-29 00:03:21 | `0xC4574DDEF...FA69` | — | Part of drain sequence |
+| 6 | [0x5dd61f4301101cb55a7f89eea3ce98a3bcc6f0f55878c26ab16665a01e4298aa](https://bscscan.com/tx/0x5dd61f4301101cb55a7f89eea3ce98a3bcc6f0f55878c26ab16665a01e4298aa) | 2026-05-29 00:03:22 | `0xC4574DDEF...FA69` | — | Part of drain sequence |
+| 7 | [0xac8f5ed6cac1e6c6d6e96bad34f5211c8ae23cf05866b2531f3f3e63bcd36df9](https://bscscan.com/tx/0xac8f5ed6cac1e6c6d6e96bad34f5211c8ae23cf05866b2531f3f3e63bcd36df9) | 2026-05-29 09:59:12 | `0xC4574DDEF...FA69` (self-call) | `0x11b432b4` | **478 PancakeSwap LP-token transfers** from the locker to the attacker in a single tx (0.5446 tokens each) |
 
-### 8.2 Verified Incident Data (Per Public Reports)
+**Verified addresses:**
 
-| Field | Value |
-|-------|-------|
-| Primary Attacker EOA | `0xC4574DDEF299e7E563971e200433e592EeaaFA69` — BscScan-labeled **"DxSale Exploiter 1"** (Phish/Hack tag, ExVul attribution); **verified** |
-| Drainer contract | Partial `0xC2efbd94…01e4718`; full address **not publicly confirmed**; unverified, solc 0.8.33; hardcodes victim locker as `immutable`; deployed ~9h before drain via a reportedly separate deployer (not the attacker EOA) |
-| Ownership transfer lag | ~269 days before exploit (~Aug 2025) |
-| Ownership laundering | ~80 intermediate wallet hops |
-| Unlock timestamp manipulation | Backdated to **~68 seconds after Unix epoch** (~1970-01-01 00:01:08 UTC) |
-| LP positions drained | ~1,400 (2021-era locks) |
-| Total loss | ~$7.3M in BNB |
-| Proceeds to Binance | ~2,958 BNB (~$1.87M) to Binance deposit addresses |
-| Funding source | Bybit |
+| Role | Address | Status |
+|------|---------|--------|
+| Attacker EOA | `0xC4574DDEF299e7E563971e200433e592EeaaFA69` | **Verified**, BscScan-labeled "DxSale Exploiter 1" (Phish/Hack tag; ExVul attribution) |
+| Legacy Liquidity Locker (vulnerable contract) | [0xEb3a9C56d963b971d320f889bE2fb8B59853e449](https://bscscan.com/address/0xEb3a9C56d963b971d320f889bE2fb8B59853e449) | **Verified**, BscScan-labeled "DxSale Network: Legacy Liquidity Locker" |
+| Pre-takeover owner | `0x47BAcf935066b802EAA0067eC14AB035B24eB78b` | Verified as `from` on the `transferOwnership()` tx; no BscScan label |
+| Drainer contract (`0xC2efbd94…01e4718`) | — | **Not corroborated** — the verified batch-drain tx (#7) is from/to the attacker EOA directly, not a separate drainer contract |
+
+> **Assessment**: 7 real, on-chain, BscScan-verified transactions now support this incident, replacing the original fabricated hash. The Legacy Liquidity Locker address is now confirmed (contradicting prior reporting that it was undisclosed). The ownership-transfer tx (#1) precisely matches the source-list incident timestamp, while the actual batch drain (#2–7) occurred ~3 days later — refining the previously-assumed same-day timeline. The separately-reported "drainer contract" is not corroborated by the verified batch-drain transaction. Remaining analysis is based on public reporting from crypto.news, cryptopotato.com, cryptotimes.io, and invezz.com.
+
+### 8.2 Incident Data — Verified vs. Press-Reported
+
+| Field | Value | Status |
+|-------|-------|--------|
+| Primary Attacker EOA | `0xC4574DDEF299e7E563971e200433e592EeaaFA69` — BscScan-labeled "DxSale Exploiter 1" | **Verified** (§8.1) |
+| Legacy Liquidity Locker | `0xEb3a9C56d963b971d320f889bE2fb8B59853e449` | **Verified** (§8.1) |
+| Ownership transfer to attacker EOA | 2026-05-26 01:08:56 UTC, tx `0x23e331a8…` | **Verified** (§8.1) |
+| Batch drain window | 2026-05-29 00:03:17–09:59:12 UTC | **Verified** (§8.1) |
+| Unlock timestamp manipulation | Backdated to ~68 seconds after Unix epoch (~1970-01-01 00:01:08 UTC) | Press-reported; consistent with verified drain mechanics |
+| Drainer contract (`0xC2efbd94…01e4718`) | Reportedly deployed ~9h before drain via a separate deployer | **Not corroborated** — verified batch-drain tx is from/to the attacker EOA directly |
+| Earlier-stage ownership transfer lag | ~269 days before exploit (~Aug 2025) | Press-reported, not independently confirmed on-chain |
+| Ownership laundering | ~80 intermediate wallet hops | Press-reported, not independently confirmed on-chain |
+| LP positions drained | ~1,400 (2021-era locks) | Press-reported |
+| Total loss | ~$7.3M in BNB | Press-reported |
+| Proceeds to Binance | ~2,958 BNB (~$1.87M) to Binance deposit addresses | Press-reported |
+| Funding source | Bybit | Press-reported |
 | Asset type | Legacy 2021 LP token locks (incl. SafeMoon-era tokens) |
 
 ### 8.3 Fund Flow (Per Public Reports)

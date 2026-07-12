@@ -9,7 +9,7 @@
 | **Attacker EOA(s)** | [0x7c82cb4b…0a23bb8](https://etherscan.io/address/0x7c82cb4b2909c50c7c0f2b696eee7565e0a23bb8), [0x9bdc7301…fa645b91](https://etherscan.io/address/0x9bdc730183821b6bb2b51be30b77c964fa645b91) (funded via Tornado Cash, ~2.1 ETH); receiver [0xa447f717…7aa54859](https://etherscan.io/address/0xa447f71782135ab96a71374271a749ff7aa54859) |
 | **Vulnerable Contract** | [0x1f1d37a3Bf840e35c6a860c7C2dA71Fe555123ca](https://basescan.org/address/0x1f1d37a3Bf840e35c6a860c7C2dA71Fe555123ca) (SquidRouterModule, deployed identically on ETH/Base/ARB; **verified source** visible on BaseScan) |
 | **Attacker Contract** | [0xfac74596…5dc8760c](https://etherscan.io/address/0xfac7459683cdb9b6f367b42eedfebd745dc8760c) (Ethereum) |
-| **Attack Tx** | [0x8de614bd…f24c3](https://etherscan.io/tx/0x8de614bdb7acf5dcbdfe5ce8ed17ec2a2058e7708e6a4cf44f0e523c72df24c3) (example drain tx; 313 txs total — see §8); the two original source-list hashes (`0xcd864ec4…` and `0x39e52302…`) were **synthetic / not found on-chain** |
+| **Attack Tx** | [0x8de614bd…f24c3](https://etherscan.io/tx/0x8de614bdb7acf5dcbdfe5ce8ed17ec2a2058e7708e6a4cf44f0e523c72df24c3) (example drain tx; 313 txs total — see §8); **3rd verified hash** [0xd29d1c8d…bb854](https://etherscan.io/tx/0xd29d1c8d9a1b424d4e0f472bd7b4a994028d35e9737c591eae51d917543bb854) independently cross-checked via BlockSec; the two original source-list hashes (`0xcd864ec4…` and `0x39e52302…`) were **synthetic / not found on-chain** |
 | **Entry Selector / Function** | `executeSameChainActions(...)` style action handler inheriting Axelar's `expressExecuteWithToken()` entrypoint (no added access control) |
 | **Root Cause** | Confused deputy via unverified input: module's action handler had no access control, trusted a hardcoded "verification string" baked into its source, and decoded the authorized delegate address from attacker-controlled payload bytes — letting any caller make any Safe that trusted the module execute arbitrary transfers. |
 | **GitHub / Source** | Verified contract source on BaseScan for 0x1f1d37a3…123ca; Squid core router unaffected: [0xce16F69375520ab01377ce7B88f5BA8C48F8D666](https://etherscan.io/address/0xce16F69375520ab01377ce7B88f5BA8C48F8D666) |
@@ -374,6 +374,7 @@ function executeSameChainActions(bytes calldata payload)
 | `0x39e52302c53e862fcf833b61eb851ff66e098e3d29db19fd66e5a04734eeb84b` | Original source list | **Synthetic — not found on-chain** |
 | [`0x8de614bdb7acf5dcbdfe5ce8ed17ec2a2058e7708e6a4cf44f0e523c72df24c3`](https://etherscan.io/tx/0x8de614bdb7acf5dcbdfe5ce8ed17ec2a2058e7708e6a4cf44f0e523c72df24c3) | Common Prefix report | **Real example drain tx** |
 | [`0x59d17fd31e31959b2d562508bf91c4fc1271682ba7d61a6209865e1151b69aea`](https://etherscan.io/tx/0x59d17fd31e31959b2d562508bf91c4fc1271682ba7d61a6209865e1151b69aea) | QuillAudits report | **Real example drain tx** |
+| [`0xd29d1c8d9a1b424d4e0f472bd7b4a994028d35e9737c591eae51d917543bb854`](https://etherscan.io/tx/0xd29d1c8d9a1b424d4e0f472bd7b4a994028d35e9737c591eae51d917543bb854) | BlockSec Security Incidents Library | **Real, verified on Etherscan** — `from` address `0x9BDC730183821b6bb2B51BE30B77C964FA645b91` is Etherscan-labeled **"SquidRouterModule Exploiter 1"** (official confirmation of Attacker wallet 2); Uniswap V3 swaps of USDC/ENA/USDT into "u token", net recipient `0xCDA714b58641a18eD69d5D1733670A5f998B2119` (a victim Gnosis Safe) — corroborates the "junk token" distribution pattern |
 
 ### 8.2 Verified Addresses
 
@@ -404,7 +405,7 @@ function executeSameChainActions(bytes calldata payload)
 
 ### 8.4 Verification Note
 
-The two original source-list tx hashes were synthetic and are not found on-chain; real example drain txs (`0x8de614bd…` from Common Prefix; `0x59d17fd3…` from QuillAudits) are now linked in §8.1. Module source is verified on BaseScan. Full addresses and the canonical loss figure ($3,978,833 / 88 Safes / 313 txs) are corroborated by the Common Prefix forensic investigation and QuillAudits. Halborn independently reported $3.2M / 86 Safes using a different cut-off methodology.
+The two original source-list tx hashes were synthetic and are not found on-chain; real example drain txs (`0x8de614bd…` from Common Prefix; `0x59d17fd3…` from QuillAudits; `0xd29d1c8d…` cross-checked against BlockSec's Security Incidents Library, with an official Etherscan "SquidRouterModule Exploiter 1" label confirming attacker wallet 2) are now linked in §8.1. Module source is verified on BaseScan. Full addresses and the canonical loss figure ($3,978,833 / 88 Safes / 313 txs) are corroborated by the Common Prefix forensic investigation and QuillAudits. Halborn independently reported $3.2M / 86 Safes using a different cut-off methodology.
 
 ---
 

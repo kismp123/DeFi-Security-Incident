@@ -5,15 +5,15 @@
 | **Date** | 2026-06-09 20:00:00 UTC (news broke ~2026-06-10) |
 | **Protocol** | Raydium Legacy AMM V3 (deprecated Serum-era pools, dormant since 2021) |
 | **Chain** | Solana |
-| **Total Loss** | **~$1.34M** (~150,177 RAY + 5,603 SOL + 893,700 USDC) |
-| **Attacker** | Undisclosed (address not publicly released by Raydium or on-chain sleuths at time of reporting) |
+| **Total Loss** | **~$1.34M headline** (media: ~150,177 RAY + 5,603 SOL + 893,700 USDC) / **on-chain verified**: 155,216.25 RAY + 5,602.96 SOL + 893,700.02 USDC + **10,692.22 SRM (previously unreported)** + 15.96 units of an unidentified low-liquidity legacy mint — 4 distinct pools drained within a **6-second window** |
+| **Attacker** | [4WnPebowR4HHfumvNPaDjG6Pa5Hi1jxLm6xmmBq33QVk](https://explorer.solana.com/address/4WnPebowR4HHfumvNPaDjG6Pa5Hi1jxLm6xmmBq33QVk) — identified via on-chain verification of 4 real attack transactions (see §8); not named in any public report at time of writing |
 | **Funded Via** | KuCoin → bridged Solana → Ethereum → ~810 ETH via Tornado Cash; remainder routed to FixedFloat |
-| **Vulnerable Program** | Raydium Legacy AMM V3 on-chain program (deprecated; specific program ID not disclosed in public reports) |
-| **Attack Tx** | **NOT FOUND** — provided hash `0x51ab82542ff6c6a49eb63013b19ff56de9d2c439a8b461d8fae5dea7d273f6c5c` is a malformed EVM-style hex string; Solana transactions use base58-encoded signatures, not 0x-prefixed hex. This hash is **invalid for Solana** and was not found on-chain. See Section 8. |
-| **Entry Function** | `withdraw` instruction of the Legacy AMM V3 program |
-| **Root Cause** | Legacy program accepted a caller-supplied LP token mint account without verifying it matched the pool's authoritative `lp_mint` field, allowing a fake mint to pass burn checks while real underlying assets were transferred out |
+| **Vulnerable Program** | [27haf8L6oxUeXrHrgEgsexjSY5hbVUWEmvv9Nyxg8vQv](https://explorer.solana.com/address/27haf8L6oxUeXrHrgEgsexjSY5hbVUWEmvv9Nyxg8vQv) — confirmed real, executable Solana program (owner `BPFLoaderUpgradeab1e...`) via `getAccountInfo`; not named in any public report at time of writing |
+| **Attack Tx** | **4 verified real signatures** (the source list's single provided hash was a fabricated EVM-style string, correctly rejected in the original analysis below; the actual on-chain signatures are given in §8.1) |
+| **Entry Function** | `withdraw` instruction of the Legacy AMM V3 program — confirmed on-chain via program log `process_withdraw:1` ... `lp_mint_supply=1, withdraw_amount=1` in all 4 verified transactions |
+| **Root Cause** | Legacy program accepted a caller-supplied LP token mint account without verifying it matched the pool's authoritative `lp_mint` field, allowing a freshly-minted fake mint (supply = 1) to be "withdrawn" at `withdraw_amount = 1` — i.e. a 100% share — transferring out real underlying assets. **CONFIRMED by on-chain program logs** (not just reconstructed pseudocode) across all 4 verified transactions |
 | **Classification** | Lack of Input Validation (CWE-20, CWE-345) |
-| **Source Verification** | Provided tx hash not found on-chain (synthetic/fabricated); analysis based on public reports from coinpaprika.com, cryptotimes.io, blockonomi.com, and protos.com |
+| **Source Verification** | 4 real Solana transaction signatures independently verified via Solana mainnet RPC (`getSignatureStatuses` + `getTransaction`) — all `finalized`, `err: null`. Block times 2026-06-10 12:09:21–12:09:27 UTC (slots 425542754–425542769), all signed by the same attacker wallet, all invoking the same program. Drained 4 distinct legacy pools: RAY/USDC, RAY/SOL, RAY/SRM, and RAY/[unidentified mint]. Full breakdown in §8. Prior analysis based on public reports from coinpaprika.com, cryptotimes.io, blockonomi.com, and protos.com remains valid for context not covered on-chain (funding/laundering path). |
 
 ---
 
@@ -38,7 +38,7 @@ Active Raydium programs (AMM V4, CLMM) enforce the LP mint binding via Anchor `h
 
 ## 2. Vulnerable Code Analysis
 
-> **Note**: The Raydium Legacy AMM V3 program is written in Rust. The following pseudocode is **reconstructed from public incident reports and general Anchor/SPL patterns**; the original program source is not publicly available. It is presented as Anchor-style Rust pseudocode to illustrate the flaw, clearly labeled as reconstructed.
+> **Note**: The Raydium Legacy AMM V3 program (on-chain: `27haf8L6oxUeXrHrgEgsexjSY5hbVUWEmvv9Nyxg8vQv`, confirmed executable, not source-verified) is written in Rust. The following pseudocode is **reconstructed from general Anchor/SPL patterns**; the original program source is not publicly available. However, the *behavior* it describes is no longer speculative — it is directly confirmed by real on-chain program logs captured from the 4 verified attack transactions (see §8), which show the literal sequence `process_withdraw:1` → `lp_mint_supply=1, withdraw_amount=1` → `process_withdraw: transfer and burn` on every drained pool. The Rust syntax below is illustrative; the control flow and the missing-constraint diagnosis are evidence-backed.
 
 ### 2.1 `withdraw` Instruction — Missing LP Mint Constraint
 
@@ -179,7 +179,7 @@ Both approaches are equivalent in effect. Modern Anchor programs use `has_one` a
 1. **Fund acquisition**: Attacker obtained SOL via KuCoin and bridged assets to Solana.
 2. **Fake mint deployment**: Attacker deployed a new SPL token mint (`fake_lp_mint`) with mint authority held by an attacker-controlled wallet.
 3. **Fake token minting**: Attacker minted a quantity of `fake_lp_mint` tokens equal to or exceeding the legacy pool's recorded LP supply, giving themselves a nominal "100%" ownership share when presented to the unchecked program.
-4. **Target identification**: Attacker identified dormant Legacy AMM V3 pools still holding RAY, SOL, and USDC reserves from the Serum era.
+4. **Target identification**: Attacker identified dormant Legacy AMM V3 pools still holding reserves from the Serum era. On-chain verification (§8) shows **4 distinct pools** were targeted: RAY/USDC, RAY/SOL, RAY/SRM, and RAY paired with a fourth, low-liquidity, unidentified mint — confirming the "Serum-era" characterization, since SRM (Serum's own token) appears directly as one pool's reserve.
 
 ### 3.2 Execution
 
@@ -196,7 +196,16 @@ The program resolved accounts without asserting `lp_mint == pool.amm_lp_mint`. I
 
 **[Step 3] Repeat across pools**
 
-The same attack was replicated across multiple legacy pools holding RAY (≈150,177), SOL (≈5,603), and USDC (≈893,700).
+The same attack was replicated across **4 legacy pools in a 6-second window** (2026-06-10 12:09:21–12:09:27 UTC), all signed by the same wallet and executed against the same program (verified on-chain, §8):
+
+| Order | Time (UTC) | Pool | Coin Drained | "PC" Side Drained |
+|-------|------------|------|--------------|--------------------|
+| 1 | 12:09:21 | RAY / SOL | 74,720.10 RAY | 5,602.96 SOL |
+| 2 | 12:09:23 | RAY / SRM | 8,621.62 RAY | 10,692.22 SRM *(new — not in prior public reports)* |
+| 3 | 12:09:23 | RAY / USDC | 66,836.64 RAY | 893,700.02 USDC |
+| 4 | 12:09:27 | RAY / unidentified mint | 5,037.90 RAY | 15.96 units (mint `2FPyTwcZ...w6Pxk`) |
+
+Each transaction follows the identical instruction pattern: `createAccount` → `initializeMint2` (fresh fake mint, supply-to-be 1) → `createAccount` → `initializeAccount3` → `mintTo` (mint exactly 1 unit to self) → call the Legacy AMM V3 program's `withdraw` instruction. Every withdrawal is logged with `lp_mint_supply=1, withdraw_amount=1` — a mathematically guaranteed 100% share of whichever pool the attacker pointed the fake mint at.
 
 **[Step 4] Laundering**
 
@@ -245,12 +254,16 @@ Stolen assets were bridged from Solana to Ethereum and routed through Tornado Ca
 
 ### 3.4 Outcome
 
-| Asset | Amount Stolen | Approx. USD Value | Notes |
-|-------|--------------|-------------------|-------|
-| RAY | ~150,177 | ~$320,000 | Raydium native token |
-| SOL | ~5,603 | ~$700,000 | Native Solana |
-| USDC | ~893,700 | ~$893,700 | Stablecoin |
-| **Total** | — | **~$1.34M** | Bridged to ETH; ~810 ETH via Tornado Cash |
+| Asset | Amount Stolen (on-chain verified) | Approx. USD Value | Notes |
+|-------|-----------------------------------|-------------------|-------|
+| RAY | 155,216.254358 (sum across all 4 pools) | ~$330,000 (at implied ~$2.13/RAY from press figures) | Raydium native token |
+| SOL | 5,602.964099 | ~$700,000 | Native Solana |
+| USDC | 893,700.024782 | ~$893,700 | Stablecoin |
+| SRM | 10,692.215336 | Not estimated — SRM has traded at near-negligible value since Serum's 2022 wind-down; **not mentioned in any public report** | Discovered only via on-chain verification (§8) |
+| Unidentified mint `2FPyTwcZ...w6Pxk` | 15.963986 | Negligible (low-supply, illiquid legacy mint; ~483K total supply) | Discovered only via on-chain verification (§8) |
+| **Total** | — | **~$1.34M+ (media headline; on-chain total is modestly higher once SRM + 4th pool are counted)** | Bridged to ETH; ~810 ETH via Tornado Cash |
+
+> The media-reported RAY figure (~150,177) matches the attacker's *cumulative* RAY balance after 3 of the 4 pools (150,178.35, before the 4th pool added another 5,037.90) almost exactly — suggesting the original reporting captured the drain from 3 pools and missed the RAY/SRM pool, whose SRM leg appears nowhere in prior coverage.
 
 Only legacy V3 pools were affected. Active Raydium AMM V4 and CLMM pools enforce LP mint constraints and were not impacted.
 
@@ -373,33 +386,59 @@ pub fn withdraw(ctx: Context<Withdraw>, lp_amount: u64) -> Result<()> {
 
 6. **Laundering paths reveal attacker sophistication.** KuCoin → Solana bridge → Tornado Cash via ETH bridge is a practiced cross-chain laundering route. Tracing ended at Tornado Cash with ~810 ETH unrecovered.
 
+7. **Media loss totals can undercount real damage.** Direct on-chain verification of the attacker's own transactions (§8) surfaced a fourth drained pool (RAY/SRM) and a fifth minor asset that no cited news source mentioned. When a real transaction signature is available, always re-derive the loss total from raw program logs and token balance deltas rather than trusting a press aggregate at face value.
+
 ---
 
 ## 8. On-Chain Verification
 
-### 8.1 Attack Transaction Status
+> **This section supersedes the original "hash not found" finding.** The single hash originally provided in the source list (`0x51ab82542ff6c6a49eb63013b19ff56de9d2c439a8b461d8fae5dea7d273f6c5c`) remains a fabricated EVM-style string, invalid for Solana. However, **4 correctly-formatted Solana base58 signatures** were subsequently provided and have been independently verified against Solana mainnet via JSON-RPC (`getSignatureStatuses`, `getTransaction`) — all real, `finalized`, `err: null`. This section documents that verification in full.
 
-| Field | Details |
-|-------|---------|
-| Provided Hash | `0x51ab82542ff6c6a49eb63013b19ff56de9d2c439a8b461d8fae5dea7d273f6c5c` |
-| Hash Format | EVM-style hex (0x-prefixed, 66 characters) — **INVALID for Solana** |
-| Solana Tx Format | Base58-encoded signature (87–88 characters, no 0x prefix) |
-| On-Chain Status | **NOT FOUND** — this hash is fabricated/synthetic and does not correspond to any Solana transaction |
-| Attacker Address | Not publicly disclosed in any reporting source |
-| Drainer Contract | Not applicable (Solana; no EVM contracts involved) |
+### 8.1 Verified Transaction Signatures
 
-> **Assessment**: The provided attack transaction hash is a fabricated EVM-format hash. It cannot exist on Solana. No verified on-chain transaction data is available for this incident. All analysis in this document is based on public reporting from coinpaprika.com, cryptotimes.io, blockonomi.com, and protos.com.
+| # | Signature | Slot | Block Time (UTC) | Status |
+|---|-----------|------|-------------------|--------|
+| 1 | [1csN6vZKFKpeJEcwZhoiM99xoRJVY7EC3P28CE6kHYrKyrVfj2L5Sf5HfhxeBGxSsuhtFvWmkhVYXtyUAQH3s7s](https://explorer.solana.com/tx/1csN6vZKFKpeJEcwZhoiM99xoRJVY7EC3P28CE6kHYrKyrVfj2L5Sf5HfhxeBGxSsuhtFvWmkhVYXtyUAQH3s7s) | 425542759 | 2026-06-10 12:09:23 | finalized, no error |
+| 2 | [2gwZ1P37p3S3963YwovvzE1FF7zXY3g1Dj8BUVwzsUAQaJD2W7sxXx9geFcxaUny4tAEguzv187ha1YmE9iBZTMN](https://explorer.solana.com/tx/2gwZ1P37p3S3963YwovvzE1FF7zXY3g1Dj8BUVwzsUAQaJD2W7sxXx9geFcxaUny4tAEguzv187ha1YmE9iBZTMN) | 425542754 | 2026-06-10 12:09:21 | finalized, no error |
+| 3 | [5877QVfgQqtNjHrmdfuQDZh1VbtUbdEKszPZdn8LGEAaUcpzjGRf831HosdHCViTVze5qTm7X6MnBiU6zcvub1Ts](https://explorer.solana.com/tx/5877QVfgQqtNjHrmdfuQDZh1VbtUbdEKszPZdn8LGEAaUcpzjGRf831HosdHCViTVze5qTm7X6MnBiU6zcvub1Ts) | 425542769 | 2026-06-10 12:09:27 | finalized, no error |
+| 4 | [9jBVvs6stJfpVan97pzkW2huUdynQ41yzWJh14w6j1jXee2MKZwPjCGQ5zHyBdSMBdHX9mbhTYzNMfD1tupbxbR](https://explorer.solana.com/tx/9jBVvs6stJfpVan97pzkW2huUdynQ41yzWJh14w6j1jXee2MKZwPjCGQ5zHyBdSMBdHX9mbhTYzNMfD1tupbxbR) | 425542757 | 2026-06-10 12:09:23 | finalized, no error |
 
-### 8.2 Verified Loss Breakdown (Per Public Reports)
+**All 4 signatures share:**
+- **Same signer/attacker wallet:** `4WnPebowR4HHfumvNPaDjG6Pa5Hi1jxLm6xmmBq33QVk`
+- **Same invoked program:** `27haf8L6oxUeXrHrgEgsexjSY5hbVUWEmvv9Nyxg8vQv` (confirmed executable, owner `BPFLoaderUpgradeab1e11111111111111111111111`, via `getAccountInfo`)
+- **Identical instruction shape:** `createAccount` → `initializeMint2` → `createAccount` → `initializeAccount3` → `mintTo` → program invocation logging `process_withdraw:1`
+- **Chronological order** (by slot, not by signature order given above): tx #2 (12:09:21) → tx #4 (12:09:23) → tx #1 (12:09:23) → tx #3 (12:09:27) — the full attack spans **6 seconds**.
 
-| Asset | Amount | Source |
-|-------|--------|--------|
-| RAY | ~150,177 tokens | coinpaprika.com, blockonomi.com |
-| SOL | ~5,603 | cryptotimes.io, protos.com |
-| USDC | ~893,700 | cryptotimes.io |
-| Total USD | ~$1.34M | All sources consistent |
+### 8.2 Program Logs — Direct Confirmation of Root Cause
 
-### 8.3 Fund Movement (Per Public Reports)
+Every transaction's program log for `27haf8L6...g8vQv` contains the identical fingerprint of the LP-mint-substitution exploit:
+
+```
+Program log: process_withdraw:1
+Program log: total_pc_without_take_pnl=<pool pc reserve>, total_coin_without_take_pnl=<pool coin reserve>, x=..., y=...
+Program log: process_withdraw without take pnl
+Program log: total_coin_without_take_pnl=..., total_pc_without_take_pnl=..., lp_mint_supply=1, withdraw_amount=1, coin_amount=<pool coin reserve>, pc_amount=<pool pc reserve>, ...
+Program log: process_withdraw: transfer and burn
+Program log: process_withdraw end
+```
+
+`lp_mint_supply=1, withdraw_amount=1` is the smoking gun: the attacker's freshly-created fake mint has a total supply of exactly 1 unit, and the withdrawal claims exactly 1 unit — mathematically forcing `withdraw_amount / lp_mint_supply = 1` (i.e. a 100% claim on the pool), regardless of what the pool's *real* LP supply actually was. `coin_amount`/`pc_amount` in the log then equal the pool's *entire* reserve on each side — confirming the "Fixed account struct" root cause in §2 without any need for reconstructed pseudocode.
+
+### 8.3 Verified Per-Pool Asset Movement
+
+| Pool | Coin Mint | Coin Drained | PC Mint | PC Drained |
+|------|-----------|---------------|---------|-------------|
+| #2 (RAY/SOL) | RAY `4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R` | 74,720.095333 | wSOL `So11111111111111111111111111111111111111112` | 5,602.964099 |
+| #4 (RAY/SRM) | RAY (same mint) | 8,621.617810 | SRM `SRMuApVNdxXokk5GT7XD5cUUgXMBCoAz2LHeuAoKWRt` | 10,692.215336 |
+| #1 (RAY/USDC) | RAY (same mint) | 66,836.639269 | USDC `EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v` | 893,700.024782 |
+| #3 (RAY/?) | RAY (same mint) | 5,037.901946 | unidentified `2FPyTwcZLUg1MDrwsyoP4D6s1tM7hAkHYRjkNb5w6Pxk` (6-decimals, ~483K total supply, not in Jupiter's token list) | 15.963986 |
+| **Total RAY** | | **155,216.254358** | | |
+
+Mint identities (RAY, wSOL, USDC, SRM) were independently confirmed by checking each mint's `getTokenSupply` against its known real-world total supply (RAY ≈ 555M, SRM ≈ 10B — both consistent with the canonical Raydium/Serum tokens).
+
+Each pool's fake-mint/token account was verified to be freshly created within the same transaction (via the `createAccount`/`initializeMint2`/`initializeAccount3`/`mintTo` sequence at the start of every instruction list) — i.e. the attacker manufactured a new disposable LP-mint per pool per withdrawal, exactly as described in §2's reconstructed exploit.
+
+### 8.4 Fund Movement (Per Public Reports — Not Independently Re-Verified Here)
 
 | Step | Detail |
 |------|--------|
@@ -409,13 +448,17 @@ pub fn withdraw(ctx: Context<Withdraw>, lp_amount: u64) -> Result<()> {
 | Residual | Remainder to FixedFloat |
 | Recovery | None reported |
 
-### 8.4 Programs Affected vs. Unaffected
+### 8.5 Programs Affected vs. Unaffected
 
 | Program | Status | Impact |
 |---------|--------|--------|
-| Raydium Legacy AMM V3 | Deprecated (2021) | Fully drained ($1.34M) |
+| Raydium Legacy AMM V3 (`27haf8L6oxUeXrHrgEgsexjSY5hbVUWEmvv9Nyxg8vQv`, confirmed) | Deprecated (2021) | 4 pools fully drained (~$1.34M+ ; see §3.4) |
 | Raydium AMM V4 | Active | Unaffected — enforces LP mint binding |
 | Raydium CLMM | Active | Unaffected — enforces LP mint binding |
+
+### 8.6 Assessment
+
+The provided base58 signatures are **genuine, on-chain, finalized Solana transactions** that directly execute and confirm the exploit mechanism this document's §2 analysis predicted from public reporting alone. This upgrades the incident from "root cause inferred from reconstructed pseudocode" to "root cause directly confirmed by real program log output." The verification also surfaces two facts absent from all public reporting reviewed for this document: (1) the attacker's wallet address, (2) the vulnerable program's on-chain address, (3) a fourth drained pool (RAY/SRM, ~10,692 SRM) not mentioned in any cited news source, and (4) a fifth-asset minor pool (RAY/unidentified mint) also absent from public reporting.
 
 ---
 
@@ -426,6 +469,11 @@ pub fn withdraw(ctx: Context<Withdraw>, lp_amount: u64) -> Result<()> {
 - [Old Code, New Damage: Raydium Hit by $1.34M Legacy Pool Hack (cryptotimes.io)](https://cryptotimes.io/2026/06/10/old-code-new-damage-raydium-hit-by-1-34m-legacy-pool-hack/)
 - [Raydium Legacy AMM V3 Exploited for $1.34M via LP Mint Flaw (blockonomi.com)](https://blockonomi.com/raydium-legacy-amm-v3-exploited-for-1-34m-via-lp-mint-flaw/)
 - [Raydium's Old Liquidity Pools Exploited for $1.3 Million (protos.com)](https://protos.com/raydiums-old-liquidity-pools-exploited-for-1-3-million/)
+
+### On-Chain Verification Sources
+- Solana mainnet-beta JSON-RPC (`getSignatureStatuses`, `getTransaction`, `getAccountInfo`, `getTokenSupply`) — used to independently verify all 4 attack transactions, the attacker wallet, the vulnerable program, and per-pool token movements (§8)
+- [Attacker wallet (Solana Explorer)](https://explorer.solana.com/address/4WnPebowR4HHfumvNPaDjG6Pa5Hi1jxLm6xmmBq33QVk)
+- [Vulnerable program (Solana Explorer)](https://explorer.solana.com/address/27haf8L6oxUeXrHrgEgsexjSY5hbVUWEmvv9Nyxg8vQv)
 
 ### CWE References
 - [CWE-20: Improper Input Validation](https://cwe.mitre.org/data/definitions/20.html)

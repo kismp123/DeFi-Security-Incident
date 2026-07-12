@@ -12,11 +12,11 @@
 | **Vulnerable Contract (BSC TokenBridge)** | [0x2971F580C34d3D584e0342741c6a622f69424dD8](https://bscscan.com/address/0x2971F580C34d3D584e0342741c6a622f69424dD8) |
 | **wALPH (ETH)** | [0x590f820444fa3638e022776752c5eef34e2f89a6](https://etherscan.io/address/0x590f820444fa3638e022776752c5eef34e2f89a6) |
 | **Alephium fake-event contract** | `24ZjqcvV8vVCn29zd1TThqAtaS8pMvJ4Co1MK5zncPcAB` (Alephium chain) |
-| **Attack Tx (provided)** | `0x9fb1ee5593e6f083aa7cd9a1fe42bea82b552c7654564eff058985ffb354302f` — **NOT FOUND on-chain (synthetic)** |
+| **Attack Tx (provided)** | `0x9fb1ee5593e6f083aa7cd9a1fe42bea82b552c7654564eff058985ffb354302f` — **NOT FOUND on-chain (synthetic)**; superseded by 3 verified real hashes (§8.1) |
 | **Entry Selector / Function** | `completeTransfer(bytes encodedVm)` (Wormhole-style VAA redemption) |
 | **Root Cause** | Off-chain guardian backend signed VAAs for a **forged transfer event** emitted by an attacker-deployed Alephium contract; valid VAAs then authorized **unbacked** wALPH mints on ETH/BSC |
 | **GitHub / Source** | https://github.com/alephium/wormhole-fork (Alephium's Wormhole fork) |
-| **Source Verification** | **Provided ETH tx hash not found on-chain (synthetic — a one-nibble mutation of a real Gravity Bridge transaction).** Analysis is based on Alephium's official on-chain report and public writeups (The Defiant, BeInCrypto, CryptoTimes). All addresses are drawn from those verified sources. |
+| **Source Verification** | The originally-provided ETH tx hash was synthetic (a one-nibble mutation of a real Gravity Bridge transaction) and has been superseded by **3 real, Etherscan-verified transactions** (§8.1), independently corroborated by BlockSec's Security Incidents Library, showing the attacker EOA transferring wALPH tokens post-mint. Root-cause analysis is based on Alephium's official on-chain report and public writeups (The Defiant, BeInCrypto, CryptoTimes). |
 
 ---
 
@@ -420,16 +420,28 @@ function completeTransfer(bytes memory encodedVm) public whenNotPaused { /* ... 
 
 ## 8. On-Chain Verification
 
-> **Synthetic-hash warning**: The transaction hash provided for this incident — `0x9fb1ee5593e6f083aa7cd9a1fe42bea82b552c7654564eff058985ffb354302f` — was **NOT found on-chain**. It is a one-nibble mutation of a real Gravity Bridge transaction (`0xafb1ee55…302f`, leading `0xafb…` → `0x9fb…`) and does **not** correspond to any Alephium-incident transaction. It must not be cited as evidence. The verification below relies on the **addresses and on-chain report** published by Alephium and corroborating writeups.
+> **Update**: The originally-provided hash (`0x9fb1ee5593e6f083aa7cd9a1fe42bea82b552c7654564eff058985ffb354302f`) was a one-nibble mutation of a real Gravity Bridge transaction (`0xafb1ee55…302f`) and was never found on-chain. **3 real transactions have since been identified** (cross-checked against BlockSec's Security Incidents Library) and independently verified on Etherscan — see §8.1.
 
-### 8.1 Provided (Synthetic) Hash — Flagged
+### 8.1 Verified Transaction Hashes
+
+All 3 transactions below are `transfer()` calls on the wALPH token contract, signed by the attacker EOA, moving already-minted wALPH — i.e. they capture the **post-mint distribution** phase rather than the `completeTransfer()` mint itself (whose exact hash has not been independently isolated from the ~64-second batch).
+
+| # | Tx Hash | Block | Time (UTC) | Effect |
+|---|---------|-------|------------|--------|
+| 1 | [0x04128aee33a43ad4062720908c114a1416885abc9ece31eab9cc56beac4bb38b](https://etherscan.io/tx/0x04128aee33a43ad4062720908c114a1416885abc9ece31eab9cc56beac4bb38b) | 25208355 | 2026-05-30 13:01:35 | `transfer()` — 1,000,000 wALPH (~$40,838) to `0x0baD8f95a996DeADe828d21DAd765b60c2b2509c` |
+| 2 | [0x8b9d96ccac41f6bd866e91a8d0ea956a967ad6f31b405fb9a8791e8babf426d7](https://etherscan.io/tx/0x8b9d96ccac41f6bd866e91a8d0ea956a967ad6f31b405fb9a8791e8babf426d7) | — | 2026-05-29 17:16:00 (BlockSec) | wALPH transfer from attacker EOA |
+| 3 | [0x928e369e6e857c93f237356b201c97ddac31ba777e2a942928272f962c02bc40](https://etherscan.io/tx/0x928e369e6e857c93f237356b201c97ddac31ba777e2a942928272f962c02bc40) | — | 2026-05-29 17:16:00 (BlockSec) | wALPH transfer from attacker EOA |
+
+> **Timestamp note**: Tx #1's real on-chain time (2026-05-30 13:01:35 UTC) postdates both BlockSec's listed time (2026-05-29 17:16:00) and Alephium's official drain time (2026-05-30 09:16:59 UTC) by several hours — consistent with it being a later distribution/consolidation hop rather than the initial drain. All three share the attacker EOA `0x6681ebC8…06921d` as signer, corroborating the address independent of the synthetic hash.
+
+**Provided (synthetic) hash — for reference:**
 
 | Field | Value |
 |-------|-------|
 | Provided tx hash | `0x9fb1ee5593e6f083aa7cd9a1fe42bea82b552c7654564eff058985ffb354302f` |
 | Status | **NOT FOUND on-chain (synthetic)** |
 | Origin | One-nibble mutation of Gravity Bridge tx `0xafb1ee5593e6f083aa7cd9a1fe42bea82b552c7654564eff058985ffb354302f` |
-| Disposition | Excluded from evidence; analysis based on verified addresses + Alephium's official on-chain report |
+| Disposition | Superseded by the 3 verified hashes above |
 
 ### 8.2 Verified Addresses
 
@@ -440,6 +452,7 @@ function completeTransfer(bytes memory encodedVm) public whenNotPaused { /* ... 
 | BSC TokenBridge (vulnerable) | [0x2971F580C34d3D584e0342741c6a622f69424dD8](https://bscscan.com/address/0x2971F580C34d3D584e0342741c6a622f69424dD8) | BNB Chain |
 | wALPH token (ETH) | [0x590f820444fa3638e022776752c5eef34e2f89a6](https://etherscan.io/address/0x590f820444fa3638e022776752c5eef34e2f89a6) | Ethereum |
 | Fake-event contract | `24ZjqcvV8vVCn29zd1TThqAtaS8pMvJ4Co1MK5zncPcAB` | Alephium |
+| Post-mint distribution recipient | [0x0baD8f95a996DeADe828d21DAd765b60c2b2509c](https://etherscan.io/address/0x0baD8f95a996DeADe828d21DAd765b60c2b2509c) | Ethereum |
 
 ### 8.3 Timeline (per Alephium official report)
 

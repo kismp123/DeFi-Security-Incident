@@ -5,14 +5,14 @@
 | **Date** | 2026-06-09 04:32:00 UTC (reported June 9–10, 2026) |
 | **Protocol** | TOP / "Token of Power" governance — an **Aragon DAO** on Ethereum. Total supply only **16,384 TOP** (trivial supply / value). |
 | **Chain** | Ethereum |
-| **Total Loss** | **~$1.58M** = **944.2 WETH** drained from the TOP/WETH **Balancer V1** pool. (Balancer itself was **NOT** vulnerable — it was merely the swap venue.) |
+| **Total Loss** | **~$1.58M headline** (media) / **944.24 WETH (~$1,695,554) on-chain verified** — drained from the TOP/WETH **Balancer V1** pool via a single `drain()` call. (Balancer itself was **NOT** vulnerable — it was merely the swap venue.) |
 | **Attacker EOA** | [0xff8eF7bC455a57e5893232203052Ce0232b39Fa2](https://etherscan.io/address/0xff8eF7bC455a57e5893232203052Ce0232b39Fa2) (funded via Tornado Cash) |
 | **Vulnerable Contract** | Aragon Voting + TokenManager (mint authority) for the TOP DAO. **TOP token contract address NOT disclosed in public reporting (unconfirmed).** |
-| **Attack Tx** | `0x8ae66025236aa0c05e78beb46bde7d6d75b188822f3cb5d338e2493a35bc83c4` — **NOT found on Etherscan or BscScan (synthetic / fabricated)**; flagged in §8 |
-| **Entry Selector / Function** | Aragon `newVote(...)` → `vote(...)` → `executeVote(...)` (create + vote + execute in a single transaction), executing a proposal calling TokenManager `mint(address,uint256)` |
+| **Attack Tx** | [0x967aa34c69b7775c718545c7f94d92e965eb5fc553c0f27f6f1a9c65c93ac156](https://etherscan.io/tx/0x967aa34c69b7775c718545c7f94d92e965eb5fc553c0f27f6f1a9c65c93ac156) — **verified on Etherscan** (`drain()`, block 25279892, 2026-06-09 12:32:59 UTC). The hash originally in the source list (`0x8ae66025…`) was synthetic/not found and has been replaced by this verified transaction — see §8. |
+| **Entry Selector / Function** | On-chain, the drain itself is executed via a single `drain()` call (selector `0x9890220b`) on `0x25c68C44…9A21`, which runs 37 sequential swaps against Balancer. The governance path that minted the 10B TOP (Aragon `newVote → vote → executeVote` calling TokenManager `mint`) precedes this call and is not itself the verified hash's method. |
 | **Root Cause** | Low-cost quorum capture + no timelock: attacker cheaply bought >50% voting power, then atomically created, voted, and executed a malicious proposal minting 10B new TOP to itself, swapped for WETH on Balancer V1. |
 | **GitHub / Source** | Aragon DAO framework (Voting / TokenManager apps); TOP token source not publicly confirmed |
-| **Source Verification** | Provided tx hash not found on-chain (synthetic); analysis based on public reports (AMBCrypto, CryptoTimes, Crypto.news, Bitcoinist) and the well-documented Aragon Voting/TokenManager design. |
+| **Source Verification** | Attack tx verified on Etherscan (see §8): `drain()` executed 37 sequential Balancer swaps of the minted TOP for **944.24 WETH (~$1,695,554)**, sent to `0x25c68C44A96518294f5B47D758f98309c6729A21`; the 10B TOP was minted to `0x0fa3E014…` prior to the swap sequence. Cross-checked against BlockSec's Security Incidents Library, which independently lists this same hash and attacker address. Governance-layer analysis (Aragon Voting/TokenManager reconstruction) is based on public reports (AMBCrypto, CryptoTimes, Crypto.news, Bitcoinist). |
 
 ---
 
@@ -301,19 +301,28 @@ function queueApproved(uint256 _voteId) external {
 
 ## 8. On-Chain Verification
 
-### 8.1 Provided Transaction Hash — Synthetic / Not Found
+### 8.1 Transaction Hash — Verified (Supersedes Prior "Not Found" Finding)
 
-> **The transaction hash supplied for this incident is FABRICATED and was NOT found on Etherscan or BscScan.** It must not be cited as evidence. Analysis relies on the verified attacker address and public reporting.
+> The hash originally supplied for this incident (`0x8ae66025236aa0c05e78beb46bde7d6d75b188822f3cb5d338e2493a35bc83c4`) was fabricated and not found on-chain. A real hash was subsequently obtained (independently corroborated by BlockSec's Security Incidents Library) and verified directly on Etherscan.
 
-| Provided Hash | Status |
-|---------------|--------|
-| `0x8ae66025236aa0c05e78beb46bde7d6d75b188822f3cb5d338e2493a35bc83c4` | **Not found on Etherscan or BscScan (synthetic)** |
+| Field | Value |
+|-------|-------|
+| **Verified attack tx** | [0x967aa34c69b7775c718545c7f94d92e965eb5fc553c0f27f6f1a9c65c93ac156](https://etherscan.io/tx/0x967aa34c69b7775c718545c7f94d92e965eb5fc553c0f27f6f1a9c65c93ac156) |
+| Block / Time | 25279892 / 2026-06-09 12:32:59 UTC |
+| From | `0xff8eF7bC455a57e5893232203052Ce0232b39Fa2` (attacker EOA) |
+| To | `0x25c68C44A96518294f5B47D758f98309c6729A21` |
+| Method | `drain()` (selector `0x9890220b`) |
+| Effect | 37 sequential Balancer swaps converting ~10B TOP → **944.24 WETH (~$1,695,554)**; largest single swap 3,359 TOP → 426 WETH (~$765K) |
+| Related | 10B TOP minted to `0x0fa3E014…` prior to the swap sequence (governance mint, per §1–2) |
+| Fabricated hash (superseded) | `0x8ae66025236aa0c05e78beb46bde7d6d75b188822f3cb5d338e2493a35bc83c4` — not found on-chain |
 
 ### 8.2 Verified / Reported Addresses
 
 | Role | Address | Notes |
 |------|---------|-------|
-| Attacker EOA | [0xff8eF7bC455a57e5893232203052Ce0232b39Fa2](https://etherscan.io/address/0xff8eF7bC455a57e5893232203052Ce0232b39Fa2) | Funded via Tornado Cash |
+| Attacker EOA | [0xff8eF7bC455a57e5893232203052Ce0232b39Fa2](https://etherscan.io/address/0xff8eF7bC455a57e5893232203052Ce0232b39Fa2) | Funded via Tornado Cash; verified as `from` on the drain tx |
+| Drain-executing contract / pool | [0x25c68C44A96518294f5B47D758f98309c6729A21](https://etherscan.io/address/0x25c68C44A96518294f5B47D758f98309c6729A21) | Verified via the `drain()` tx; received the 944.24 WETH |
+| TOP recipient (minted-to address) | `0x0fa3E014…` | Received the 10B minted TOP prior to the swap sequence |
 | TOP token contract | **Not disclosed (unconfirmed)** | No public reporting confirmed the token address |
 | Governance | Aragon Voting + TokenManager (TOP DAO) | Mint authority bound to passing votes |
 | Swap venue | Balancer V1 TOP/WETH pool | **Not vulnerable**; liquidity drained |
@@ -331,7 +340,7 @@ function queueApproved(uint256 _voteId) external {
 
 ### 8.4 Verification Note
 
-Provided tx hash not found on Etherscan or BscScan (synthetic); analysis based on public reports (AMBCrypto, CryptoTimes, Crypto.news, Bitcoinist) and the documented Aragon Voting/TokenManager design. The TOP token contract address was not disclosed in public reporting and is stated here as unconfirmed.
+The originally-provided tx hash was synthetic and not found on-chain; it has been superseded by the verified `drain()` transaction in §8.1, independently cross-checked against BlockSec's Security Incidents Library (same hash, same attacker address). The governance mint mechanism (Aragon Voting/TokenManager) is based on public reports (AMBCrypto, CryptoTimes, Crypto.news, Bitcoinist) since the TOP token contract address was not disclosed in public reporting and remains unconfirmed.
 
 ---
 
